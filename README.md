@@ -6,16 +6,33 @@ fingertip into the circle right as the ring closes in for a PERFECT.
 
 ## Setup
 
+Windows (PowerShell):
+
 ```powershell
-uv venv --python 3.12
-uv pip install -r requirements.txt
+python3 -m venv .venv
+uv pip install -r requirements.txt --python .venv\Scripts\python.exe
+```
+
+macOS / Linux:
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
 ```
 
 ## Play
 
 ```powershell
-.venv\Scripts\python osu_cam.py
+.venv\Scripts\python osu_cam.py     # Windows
 ```
+
+```bash
+.venv/bin/python osu_cam.py         # macOS / Linux
+```
+
+Options: `--windowed` (skip fullscreen), `--camera N` (pick a webcam if 0 is
+wrong). On macOS, grant your terminal Camera access in
+System Settings > Privacy & Security > Camera, then restart the terminal.
 
 - First run downloads MediaPipe's hand landmark model (~7.5 MB) next to the script.
 - Show a hand to the camera to start (3-second countdown).

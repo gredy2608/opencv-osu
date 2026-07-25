@@ -12,6 +12,7 @@ Controls:
 
 import math
 import random
+import sys
 import threading
 import time
 
@@ -438,8 +439,12 @@ class Camera:
     whole game runs 2-3 frames behind reality.
     """
 
+    # DirectShow opens much faster on Windows; on macOS/Linux it doesn't exist,
+    # so let OpenCV pick the native backend (AVFoundation / V4L2).
+    BACKEND = cv2.CAP_DSHOW if sys.platform == "win32" else cv2.CAP_ANY
+
     def __init__(self, index=0, width=1280, height=720):
-        self.cap = cv2.VideoCapture(index, cv2.CAP_DSHOW)
+        self.cap = cv2.VideoCapture(index, self.BACKEND)
         self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
         self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
         self.cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
@@ -471,11 +476,34 @@ class Camera:
         self.cap.release()
 
 
+def open_camera(index):
+    """Open the requested camera; if it's the default, scan a few others too."""
+    camera = Camera(index)
+    if camera.ok:
+        return camera
+    camera.release()
+    if index == 0:  # user didn't pick one explicitly — try the next few
+        for alt in (1, 2, 3):
+            camera = Camera(alt)
+            if camera.ok:
+                print(f"Camera 0 unavailable; using camera {alt}.")
+                return camera
+            camera.release()
+    hints = [
+        f"Could not open camera {index}.",
+        "- Close other apps that may be using it (Zoom, Teams, browser tabs).",
+        "- Try a different device index: python osu_cam.py --camera 1",
+    ]
+    if sys.platform == "darwin":
+        hints.insert(1, "- macOS: give your terminal Camera access in "
+                        "System Settings > Privacy & Security > Camera, "
+                        "then restart the terminal.")
+    raise SystemExit("\n".join(hints))
+
+
 # --- Main loop ----------------------------------------------------------------
-def main(start_fullscreen=True):
-    camera = Camera()
-    if not camera.ok:
-        raise SystemExit("Could not open webcam (device 0). Is another app using it?")
+def main(start_fullscreen=True, camera_index=0):
+    camera = open_camera(camera_index)
 
     sounds = build_sounds()
     game = Game(sounds)
@@ -532,4 +560,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="OsuCam — hit circles with your hands")
     parser.add_argument("--windowed", action="store_true",
                         help="start in a normal window instead of fullscreen")
-    main(start_fullscreen=not parser.parse_args().windowed)
+    parser.add_argument("--camera", type=int, default=0, metavar="N",
+                        help="camera device index (default 0)")
+    cli = parser.parse_args()
+    main(start_fullscreen=not cli.windowed, camera_index=cli.camera)
