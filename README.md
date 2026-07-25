@@ -42,4 +42,6 @@ System Settings > Privacy & Security > Camera, then restart the terminal.
   circle expire is a MISS — it breaks your combo and drains HP.
 - Combo multiplies your score; the game speeds up the longer you survive.
 - Starts in borderless fullscreen; pass `--windowed` for a normal window.
+- Game over? Hold your fingertip on the on-screen RESTART button (~1.2 s) to
+  play again — no keyboard needed. `R` still works too.
 - Keys: `F` toggle fullscreen, `R` restart after game over, `Q`/`ESC` quit.

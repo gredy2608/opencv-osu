@@ -37,6 +37,8 @@ MAX_HP = 100
 PERFECT_SCORE = 300
 GOOD_SCORE = 100
 DETECT_WIDTH = 480               # frame width fed to the landmark model
+RESTART_HOLD = 1.2               # seconds to dwell on the restart button
+RESTART_BTN_RADIUS = 75
 
 
 def seg_dist(p, a, b):
@@ -153,6 +155,7 @@ class Game:
         self.countdown_start = 0.0
         self.last_count_beep = -1
         self.color_i = 0
+        self.restart_hold_start = None
 
     def play_sound(self, name):
         snd = self.sounds.get(name)
@@ -236,6 +239,21 @@ class Game:
                 self.start_playing(now)
             return
 
+        if self.state == Game.GAME_OVER:
+            # dwell-to-restart: hold a fingertip on the button for RESTART_HOLD
+            bx, by, br = self.restart_button(w, h)
+            inside = any(math.dist((cx, cy), (bx, by)) <= br
+                         for cx, cy, *_ in cursors)
+            if inside:
+                if self.restart_hold_start is None:
+                    self.restart_hold_start = now
+                elif now - self.restart_hold_start >= RESTART_HOLD:
+                    self.play_sound("go")
+                    self.reset()
+            else:
+                self.restart_hold_start = None
+            return
+
         if self.state != Game.PLAYING:
             return
 
@@ -261,6 +279,10 @@ class Game:
                 self.circles.remove(circle)
                 self.register_miss(circle, now)
 
+    @staticmethod
+    def restart_button(w, h):
+        return w // 2, int(h * 0.78), RESTART_BTN_RADIUS
+
     # --- drawing ---
     def draw(self, frame, now, cursors):
         h, w = frame.shape[:2]
@@ -278,13 +300,6 @@ class Game:
             cv2.circle(frame, circle.pos, ring, ring_color, 2, cv2.LINE_AA)
 
         self.effects = [e for e in self.effects if e.draw(frame, now)]
-
-        for cx, cy, px, py, label in cursors:
-            color = CURSOR_COLORS.get(label, (255, 255, 255))
-            cv2.line(frame, (px, py), (cx, cy), color, 3, cv2.LINE_AA)
-            cv2.circle(frame, (cx, cy), 12, color, -1, cv2.LINE_AA)
-            cv2.circle(frame, (cx, cy), 20, color, 2, cv2.LINE_AA)
-
         self.draw_hud(frame, w)
 
         if self.state == Game.START:
@@ -296,10 +311,33 @@ class Game:
             dark = frame.copy()
             cv2.rectangle(dark, (0, 0), (w, h), (0, 0, 0), -1)
             cv2.addWeighted(dark, 0.6, frame, 0.4, 0, frame)
-            self.center_text(frame, "GAME OVER", 2.0, dy=-60)
+            self.center_text(frame, "GAME OVER", 2.0, dy=-100)
             self.center_text(frame, f"Score {self.score}   Max combo {self.max_combo}x",
-                             1.0, dy=10)
-            self.center_text(frame, "R to restart  /  Q to quit", 0.8, dy=60)
+                             1.0, dy=-40)
+            self.draw_restart_button(frame, now, w, h)
+
+        # cursors last so they stay visible on top of overlays
+        for cx, cy, px, py, label in cursors:
+            color = CURSOR_COLORS.get(label, (255, 255, 255))
+            cv2.line(frame, (px, py), (cx, cy), color, 3, cv2.LINE_AA)
+            cv2.circle(frame, (cx, cy), 12, color, -1, cv2.LINE_AA)
+            cv2.circle(frame, (cx, cy), 20, color, 2, cv2.LINE_AA)
+
+    def draw_restart_button(self, frame, now, w, h):
+        bx, by, br = self.restart_button(w, h)
+        cv2.circle(frame, (bx, by), br, (55, 45, 45), -1, cv2.LINE_AA)
+        cv2.circle(frame, (bx, by), br, (200, 200, 200), 2, cv2.LINE_AA)
+        if self.restart_hold_start is not None:
+            frac = min(1.0, (now - self.restart_hold_start) / RESTART_HOLD)
+            cv2.ellipse(frame, (bx, by), (br, br), -90, 0, 360 * frac,
+                        (120, 220, 255), 8, cv2.LINE_AA)
+        size = cv2.getTextSize("RESTART", cv2.FONT_HERSHEY_DUPLEX, 0.8, 2)[0]
+        cv2.putText(frame, "RESTART", (bx - size[0] // 2, by + size[1] // 2),
+                    cv2.FONT_HERSHEY_DUPLEX, 0.8, (255, 255, 255), 2, cv2.LINE_AA)
+        hint = "hold your finger on the button"
+        hsize = cv2.getTextSize(hint, cv2.FONT_HERSHEY_SIMPLEX, 0.7, 1)[0]
+        cv2.putText(frame, hint, (bx - hsize[0] // 2, by + br + 35),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.7, (190, 190, 190), 1, cv2.LINE_AA)
 
     def draw_hud(self, frame, w):
         cv2.rectangle(frame, (0, 0), (w, HUD_HEIGHT), (25, 20, 20), -1)
