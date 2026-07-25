@@ -67,7 +67,9 @@ Verify a build without a camera: `dist\OsuCam.exe --selftest`.
 - Timing matters: hitting when the approach ring meets the circle edge scores
   PERFECT (300), earlier/later in the window scores GOOD (100). Letting a
   circle expire is a MISS — it breaks your combo and drains HP.
-- Combo multiplies your score; the game speeds up the longer you survive.
+- Combo multiplies your score; the game speeds up the longer you survive, and
+  every difficulty level (LV on the HUD, one per 20s survived) multiplies hit
+  scores Tetris-style — late-game circles are worth far more.
 - Bonus circles (labeled x2/x3/x4/x10 inside) multiply the hit's score — but
   their ring closes faster, and the bigger the bonus the faster it shrinks.
 - The all-time high score shows top-center (arcade "HI") and updates live the
